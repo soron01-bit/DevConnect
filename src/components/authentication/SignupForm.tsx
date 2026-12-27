@@ -14,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import { continueWithGoogle, signUpWithEmail } from "@/lib/utils/authService";
+import { evaluatePasswordPolicy } from "@/lib/utils/passwordPolicy";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
 import type { AuthUser } from "@/types";
 
@@ -28,24 +29,6 @@ type SignupField =
   | "email"
   | "password"
   | "confirmPassword";
-
-function evaluatePasswordStrength(pw: string): {
-  score: number;
-  label: string;
-  barColor: string;
-} {
-  if (!pw) return { score: 0, label: "", barColor: "bg-zinc-700" };
-  let score = 0;
-  if (pw.length >= 8) score += 1;
-  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score += 1;
-  if (/\d/.test(pw)) score += 1;
-  if (/[^A-Za-z0-9]/.test(pw) || pw.length >= 12) score += 1;
-
-  if (score <= 1) return { score: 1, label: "Weak", barColor: "bg-red-400" };
-  if (score === 2) return { score: 2, label: "Fair", barColor: "bg-amber-400" };
-  if (score === 3) return { score: 3, label: "Good", barColor: "bg-[#F5A623]" };
-  return { score: 4, label: "Strong", barColor: "bg-emerald-400" };
-}
 
 export function SignupForm({
   onSwitchToLogin,
@@ -69,7 +52,7 @@ export function SignupForm({
   >({});
 
   const passwordStrength = useMemo(
-    () => evaluatePasswordStrength(password),
+    () => evaluatePasswordPolicy(password),
     [password]
   );
 

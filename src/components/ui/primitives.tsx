@@ -1,4 +1,6 @@
-import React from "react";
+"use client";
+
+import React, { useState } from "react";
 import { cn } from "@/lib/utils/cn";
 
 export function Card({
@@ -53,6 +55,7 @@ export function Avatar({
   size?: "sm" | "md" | "lg";
   className?: string;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const dims =
     size === "sm"
       ? "h-8 w-8 text-xs"
@@ -60,19 +63,21 @@ export function Avatar({
       ? "h-14 w-14 text-lg"
       : "h-10 w-10 text-sm";
 
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() ?? "")
-    .join("") || "D";
+  const initials =
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() ?? "")
+      .join("") || "D";
 
-  if (src) {
+  if (src && failedSrc !== src) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
         src={src}
         alt={name}
+        onError={() => setFailedSrc(src)}
         className={cn(
           "shrink-0 rounded-full border border-[#D49B4B]/35 object-cover",
           dims,

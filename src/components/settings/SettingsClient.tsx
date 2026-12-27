@@ -13,9 +13,14 @@ import {
   User,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { validatePasswordPolicy } from "@/lib/utils/passwordPolicy";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
 import { Badge, Card } from "@/components/ui/primitives";
 import { SchemaNoticeBanner } from "@/components/shared/SchemaNoticeBanner";
+import {
+  ProfileCoverControl,
+  ProfilePhotoControl,
+} from "@/components/shared/ProfilePhotoControl";
 
 interface SettingsClientProps {
   initial: {
@@ -23,6 +28,8 @@ interface SettingsClientProps {
     email: string;
     fullName: string;
     username: string;
+    avatarUrl: string | null;
+    coverUrl: string | null;
     bio: string;
     location: string;
     website: string;
@@ -51,6 +58,8 @@ export function SettingsClient({
 
   const [fullName, setFullName] = useState(initial.fullName);
   const [username, setUsername] = useState(initial.username);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(initial.avatarUrl);
+  const [coverUrl, setCoverUrl] = useState<string | null>(initial.coverUrl);
   const [newPassword, setNewPassword] = useState("");
   const [bio, setBio] = useState(initial.bio);
   const [location, setLocation] = useState(initial.location);
@@ -135,8 +144,9 @@ export function SettingsClient({
       if (error) throw error;
 
       if (newPassword.trim()) {
-        if (newPassword.length < 8) {
-          throw new Error("New password must be at least 8 characters.");
+        const policyError = validatePasswordPolicy(newPassword);
+        if (policyError) {
+          throw new Error(policyError);
         }
         const { error: pwErr } = await supabase.auth.updateUser({
           password: newPassword,
@@ -258,7 +268,7 @@ export function SettingsClient({
 
   const sections = [
     { id: "account", label: "Account", icon: Lock },
-    { id: "profile", label: "Profile", icon: User },
+    { id: "profile", label: "Profile & Photo", icon: User },
     { id: "privacy", label: "Privacy", icon: Shield },
     { id: "notifications", label: "Notifications", icon: Bell },
     { id: "appearance", label: "Appearance", icon: Palette },
@@ -366,8 +376,28 @@ export function SettingsClient({
           {section === "profile" && (
             <form onSubmit={handleSaveProfile} className="space-y-4">
               <h2 className="font-display text-lg font-semibold text-[#FFF3DC]">
-                Profile Details
+                Profile Photo & Details
               </h2>
+              <ProfilePhotoControl
+                userId={initial.userId}
+                fullName={fullName}
+                avatarUrl={avatarUrl}
+                onChange={(url) => {
+                  setAvatarUrl(url);
+                  router.refresh();
+                }}
+                onStatus={(status) => setNotice(status)}
+              />
+              <ProfileCoverControl
+                userId={initial.userId}
+                fullName={fullName}
+                coverUrl={coverUrl}
+                onChange={(url) => {
+                  setCoverUrl(url);
+                  router.refresh();
+                }}
+                onStatus={(status) => setNotice(status)}
+              />
               <textarea
                 rows={3}
                 value={bio}

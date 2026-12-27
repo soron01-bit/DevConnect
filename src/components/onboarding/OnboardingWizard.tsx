@@ -13,6 +13,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/primitives";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
+import { ProfilePhotoControl } from "@/components/shared/ProfilePhotoControl";
 import type { ExperienceLevel, UserProfileRecord } from "@/types/dashboard";
 
 const CURATED_SKILLS = [
@@ -58,6 +59,7 @@ export function OnboardingWizard({ profile }: OnboardingWizardProps) {
   const [step, setStep] = useState(1);
   const [fullName, setFullName] = useState(profile.fullName || "");
   const [username, setUsername] = useState(profile.username || "");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(profile.avatarUrl);
   const [bio, setBio] = useState(profile.bio || "");
   const [location, setLocation] = useState(profile.location || "");
 
@@ -119,6 +121,7 @@ export function OnboardingWizard({ profile }: OnboardingWizardProps) {
           full_name: cleanName,
           username: cleanUsername,
           email: profile.email,
+          avatar_url: avatarUrl,
           bio: bio.trim() || null,
           location: location.trim() || null,
           experience_level: experienceLevel,
@@ -216,6 +219,19 @@ export function OnboardingWizard({ profile }: OnboardingWizardProps) {
             <h2 className="font-display text-lg font-semibold text-[#FFF3DC]">
               Basic Information
             </h2>
+            <ProfilePhotoControl
+              userId={profile.id}
+              fullName={fullName || profile.fullName}
+              avatarUrl={avatarUrl}
+              onChange={(url) => {
+                setAvatarUrl(url);
+                router.refresh();
+              }}
+              onStatus={(status) => {
+                if (status.tone === "error") setError(status.text);
+                else setError(null);
+              }}
+            />
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <label className="block text-xs font-medium text-zinc-300">

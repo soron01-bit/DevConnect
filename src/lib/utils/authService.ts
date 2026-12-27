@@ -2,6 +2,7 @@
 
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { validatePasswordPolicy } from "@/lib/utils/passwordPolicy";
 import type { AuthResult, AuthUser, LoginCredentials, SignupPayload } from "@/types";
 
 const REMEMBER_PREF_KEY = "devconnect_remember_me";
@@ -311,13 +312,94 @@ export async function requestPasswordReset(email: string): Promise<AuthResult> {
 
     return {
       success: true,
-      message: `If an account exists for ${normalized}, a password reset link has been sent.`,
+      message: `If an account exists for ${normalized}, a unique recovery code has been sent to your inbox.`,
     };
   } catch (err) {
     return {
       success: false,
       error:
         err instanceof Error ? err.message : "Could not send recovery email.",
+    };
+  }
+}
+
+export async function verifyRecoveryCode(
+  email: string,
+  code: string
+): Promise<AuthResult> {
+  const normalized = email.trim().toLowerCase();
+  const cleanCode = code.replace(/\s+/g, "");
+
+  if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    return { success: false, error: "Enter the email address used for recovery." };
+  }
+  if (!/^\d{6,8}$/.test(cleanCode)) {
+    return {
+      success: false,
+      error: "Enter the 6-to-8 digit unique code from your recovery email.",
+    };
+  }
+
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: normalized,
+      token: cleanCode,
+      type: "recovery",
+    });
+
+    if (error || !data.user) {
+      return {
+        success: false,
+        error:
+          error?.message ||
+          "Invalid or expired recovery code. Request a new code and try again.",
+      };
+    }
+
+    return {
+      success: true,
+      message: "Recovery code verified. Set your new password below.",
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "Could not verify recovery code.",
+    };
+  }
+}
+
+export async function completePasswordReset(
+  newPassword: string
+): Promise<AuthResult> {
+  const policyError = validatePasswordPolicy(newPassword);
+  if (policyError) {
+    return { success: false, error: policyError };
+  }
+
+  try {
+    const supabase = createClient();
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (updateError) {
+      return { success: false, error: updateError.message };
+    }
+
+    // Security policy: revoke all other active sessions after password reset
+    await supabase.auth.signOut({ scope: "others" });
+
+    return {
+      success: true,
+      message: "Your password has been updated and other sessions signed out.",
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "Could not update password.",
     };
   }
 }

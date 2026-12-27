@@ -73,6 +73,8 @@ async function SettingsLoader({
         email: profile.email,
         fullName: profile.fullName,
         username: profile.username ?? "",
+        avatarUrl: profile.avatarUrl,
+        coverUrl: profile.coverUrl,
         bio: profile.bio ?? "",
         location: profile.location ?? "",
         website: profile.website ?? "",

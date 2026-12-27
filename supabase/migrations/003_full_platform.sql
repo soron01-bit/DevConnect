@@ -504,7 +504,7 @@ create policy "Admins update reports"
 -- 8. Storage Bucket (public media bucket with user-scoped folder policies)
 insert into storage.buckets (id, name, public)
 values ('devconnect-media', 'devconnect-media', true)
-on conflict (id) do nothing;
+on conflict (id) do update set public = true;
 
 drop policy if exists "Authenticated users upload own media" on storage.objects;
 create policy "Authenticated users upload own media"

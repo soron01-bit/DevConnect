@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Loader2, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { uploadUserMedia } from "@/lib/utils/mediaAndNotify";
+import { formatBytes, uploadUserMedia } from "@/lib/utils/mediaAndNotify";
 import { Card } from "@/components/ui/primitives";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
 
@@ -26,6 +26,9 @@ export function CreateProjectForm({ userId }: { userId: string }) {
   const [recruitmentStatus, setRecruitmentStatus] = useState<"open" | "paused" | "closed">("open");
 
   const [uploadingCover, setUploadingCover] = useState(false);
+  const [coverCompressionNote, setCoverCompressionNote] = useState<string | null>(
+    null
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,13 +36,30 @@ export function CreateProjectForm({ userId }: { userId: string }) {
     if (!file) return;
     setUploadingCover(true);
     setError(null);
-    const { url, error: err } = await uploadUserMedia(userId, "projects", file);
+    setCoverCompressionNote(null);
+    const {
+      url,
+      error: err,
+      originalBytes,
+      compressedBytes,
+      savedPercent,
+    } = await uploadUserMedia(userId, "projects", file);
     setUploadingCover(false);
     if (err || !url) {
       setError(err ?? "Cover upload failed.");
       return;
     }
     setCoverUrl(url);
+    if (
+      originalBytes !== undefined &&
+      compressedBytes !== undefined &&
+      savedPercent !== undefined &&
+      savedPercent > 0
+    ) {
+      setCoverCompressionNote(
+        `Compressed ${savedPercent}% (${formatBytes(originalBytes)} → ${formatBytes(compressedBytes)})`
+      );
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -211,10 +231,29 @@ export function CreateProjectForm({ userId }: { userId: string }) {
                     type="file"
                     accept="image/*"
                     className="hidden"
-                    onChange={(e) => handleCoverUpload(e.target.files?.[0])}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      void handleCoverUpload(f);
+                    }}
                   />
                 </label>
               </div>
+              {coverCompressionNote && (
+                <p className="text-[11px] text-emerald-300">
+                  {coverCompressionNote}
+                </p>
+              )}
+              {coverUrl && (
+                <div className="mt-2 h-24 overflow-hidden rounded-xl border border-white/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={coverUrl}
+                    alt="Project cover preview"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              )}
             </div>
 
             <div className="space-y-1.5">

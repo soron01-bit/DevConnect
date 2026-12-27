@@ -10,13 +10,18 @@ import {
   FolderKanban,
   Github,
   Globe,
+  ImagePlus,
   Loader2,
   UserPlus,
   Users,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { emitNotification } from "@/lib/utils/mediaAndNotify";
+import {
+  emitNotification,
+  formatBytes,
+  uploadUserMedia,
+} from "@/lib/utils/mediaAndNotify";
 import { Avatar, Badge, Card } from "@/components/ui/primitives";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
 
@@ -79,11 +84,56 @@ export function ProjectDetailClient({
   const [roleApplied, setRoleApplied] = useState("Full-Stack Contributor");
   const [joinMessage, setJoinMessage] = useState("");
   const [submittingJoin, setSubmittingJoin] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{
     tone: "success" | "error";
     text: string;
   } | null>(null);
+
+  const handleProjectCoverUpload = async (file?: File | null) => {
+    if (!file) return;
+    setUploadingCover(true);
+    setNotice(null);
+    try {
+      const {
+        url,
+        error: uploadErr,
+        originalBytes,
+        compressedBytes,
+        savedPercent,
+      } = await uploadUserMedia(currentUserId, "projects", file);
+      if (uploadErr || !url) {
+        throw new Error(uploadErr ?? "Cover upload failed.");
+      }
+      const supabase = createClient();
+      const { error: dbErr } = await supabase
+        .from("projects")
+        .update({ cover_url: url })
+        .eq("id", project.id)
+        .eq("owner_id", currentUserId);
+      if (dbErr) throw dbErr;
+
+      setProject((p) => ({ ...p, coverUrl: url }));
+      const stats =
+        originalBytes && compressedBytes && savedPercent && savedPercent > 0
+          ? ` (compressed ${savedPercent}%: ${formatBytes(originalBytes)} → ${formatBytes(compressedBytes)})`
+          : "";
+      setNotice({
+        tone: "success",
+        text: `Project cover updated${stats}.`,
+      });
+      router.refresh();
+    } catch (err) {
+      setNotice({
+        tone: "error",
+        text:
+          err instanceof Error ? err.message : "Could not update project cover.",
+      });
+    } finally {
+      setUploadingCover(false);
+    }
+  };
 
   const handleRequestJoin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -226,6 +276,33 @@ export function ProjectDetailClient({
               alt={project.title}
               className="h-full w-full object-cover"
             />
+          )}
+          {project.isOwner && (
+            <label className="absolute right-4 top-4 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-black/65 px-3 py-1.5 text-xs font-medium text-zinc-200 backdrop-blur-md hover:border-[#F5A623]/50">
+              {uploadingCover ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5A623]" />
+              ) : (
+                <ImagePlus className="h-3.5 w-3.5 text-[#F5A623]" />
+              )}
+              <span>
+                {uploadingCover
+                  ? "Compressing & Uploading..."
+                  : project.coverUrl
+                  ? "Change Cover"
+                  : "Upload Cover"}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                disabled={uploadingCover}
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  void handleProjectCoverUpload(f);
+                }}
+              />
+            </label>
           )}
         </div>
         <div className="space-y-4 p-6 sm:p-8">

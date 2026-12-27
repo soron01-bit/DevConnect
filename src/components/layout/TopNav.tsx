@@ -394,6 +394,21 @@ export function TopNav({
               </div>
 
               <div className="space-y-1 py-1.5">
+                {profile.username && (
+                  <Link
+                    href={`/developers/${profile.username}`}
+                    onClick={() => setProfileOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.06]"
+                  >
+                    <Avatar
+                      name={profile.fullName}
+                      src={profile.avatarUrl}
+                      size="sm"
+                      className="h-4 w-4 text-[9px]"
+                    />
+                    <span>My Developer Profile</span>
+                  </Link>
+                )}
                 <Link
                   href="/onboarding"
                   onClick={() => setProfileOpen(false)}
@@ -408,7 +423,7 @@ export function TopNav({
                   className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs text-zinc-200 hover:bg-white/[0.06]"
                 >
                   <Settings className="h-4 w-4 text-zinc-400" />
-                  <span>Settings</span>
+                  <span>Photo & Settings</span>
                 </Link>
               </div>
 

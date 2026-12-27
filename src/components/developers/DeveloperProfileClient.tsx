@@ -20,9 +20,14 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { emitNotification, uploadUserMedia } from "@/lib/utils/mediaAndNotify";
+import {
+  emitNotification,
+  saveProfileMedia,
+  uploadUserMedia,
+} from "@/lib/utils/mediaAndNotify";
 import { Avatar, Badge, Card } from "@/components/ui/primitives";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
+import { ProfilePhotoControl } from "@/components/shared/ProfilePhotoControl";
 import type { AvailabilityStatus, ExperienceLevel } from "@/types/dashboard";
 
 export interface DeveloperProfileViewData {
@@ -81,7 +86,11 @@ export function DeveloperProfileClient({
   const [messageBusy, setMessageBusy] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingKind, setUploadingKind] = useState<"avatars" | "covers" | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Edit state
   const [fullName, setFullName] = useState(profile.fullName);
@@ -252,24 +261,39 @@ export function DeveloperProfileClient({
   ) => {
     if (!file) return;
     setError(null);
-    const { url, error: uploadErr } = await uploadUserMedia(
-      currentUserId,
-      kind,
-      file
-    );
-    if (uploadErr || !url) {
-      setError(uploadErr ?? "Upload failed.");
-      return;
+    setNotice(null);
+    setUploadingKind(kind);
+    try {
+      const { url, error: uploadErr } = await uploadUserMedia(
+        currentUserId,
+        kind,
+        file
+      );
+      if (uploadErr || !url) {
+        setError(uploadErr ?? "Upload failed.");
+        return;
+      }
+
+      const { error: dbErr } = await saveProfileMedia(currentUserId, kind, url);
+      if (dbErr) {
+        setError(dbErr);
+        return;
+      }
+
+      setProfile((p) => ({
+        ...p,
+        avatarUrl: kind === "avatars" ? url : p.avatarUrl,
+        coverUrl: kind === "covers" ? url : p.coverUrl,
+      }));
+      setNotice(
+        kind === "avatars"
+          ? "Profile photo updated."
+          : "Cover banner updated."
+      );
+      router.refresh();
+    } finally {
+      setUploadingKind(null);
     }
-    const supabase = createClient();
-    const field = kind === "avatars" ? "avatar_url" : "cover_url";
-    await supabase.from("profiles").update({ [field]: url }).eq("id", currentUserId);
-    setProfile((p) => ({
-      ...p,
-      avatarUrl: kind === "avatars" ? url : p.avatarUrl,
-      coverUrl: kind === "covers" ? url : p.coverUrl,
-    }));
-    router.refresh();
   };
 
   const handleAddExperience = async () => {
@@ -324,6 +348,14 @@ export function DeveloperProfileClient({
           onDismiss={() => setError(null)}
         />
       )}
+      {notice && (
+        <AuthNotification
+          tone="success"
+          title="Saved"
+          message={notice}
+          onDismiss={() => setNotice(null)}
+        />
+      )}
 
       {/* Cover & Identity Card */}
       <Card className="overflow-hidden">
@@ -337,15 +369,23 @@ export function DeveloperProfileClient({
             />
           )}
           {profile.isOwner && (
-            <label className="absolute right-4 top-4 cursor-pointer rounded-xl border border-white/15 bg-black/60 px-3 py-1.5 text-xs font-medium text-zinc-200 backdrop-blur-md hover:border-[#F5A623]/50">
-              Change Cover
+            <label className="absolute right-4 top-4 inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/15 bg-black/60 px-3 py-1.5 text-xs font-medium text-zinc-200 backdrop-blur-md hover:border-[#F5A623]/50">
+              {uploadingKind === "covers" && (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#F5A623]" />
+              )}
+              <span>
+                {uploadingKind === "covers" ? "Uploading..." : "Change Cover"}
+              </span>
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                disabled={uploadingKind !== null}
                 className="hidden"
-                onChange={(e) =>
-                  handleImageUpload("covers", e.target.files?.[0])
-                }
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  void handleImageUpload("covers", file);
+                }}
               />
             </label>
           )}
@@ -362,15 +402,25 @@ export function DeveloperProfileClient({
                   className="h-20 w-20 ring-4 ring-[#0D0D12] sm:h-24 sm:w-24"
                 />
                 {profile.isOwner && (
-                  <label className="absolute bottom-0 right-0 cursor-pointer rounded-full border border-white/20 bg-[#181820] p-1.5 text-xs text-[#F5A623] shadow-lg">
-                    <Edit3 className="h-3.5 w-3.5" />
+                  <label
+                    aria-label="Update profile photo"
+                    className="absolute bottom-0 right-0 cursor-pointer rounded-full border border-white/20 bg-[#181820] p-1.5 text-xs text-[#F5A623] shadow-lg hover:border-[#F5A623]/60"
+                  >
+                    {uploadingKind === "avatars" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Edit3 className="h-3.5 w-3.5" />
+                    )}
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+                      disabled={uploadingKind !== null}
                       className="hidden"
-                      onChange={(e) =>
-                        handleImageUpload("avatars", e.target.files?.[0])
-                      }
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        void handleImageUpload("avatars", file);
+                      }}
                     />
                   </label>
                 )}
@@ -749,6 +799,19 @@ export function DeveloperProfileClient({
               </button>
             </div>
             <form onSubmit={handleSaveProfile} className="space-y-3.5">
+              <ProfilePhotoControl
+                userId={currentUserId}
+                fullName={fullName || profile.fullName}
+                avatarUrl={profile.avatarUrl}
+                onChange={(url) => {
+                  setProfile((p) => ({ ...p, avatarUrl: url }));
+                  router.refresh();
+                }}
+                onStatus={(status) => {
+                  if (status.tone === "error") setError(status.text);
+                  else setNotice(status.text);
+                }}
+              />
               <input
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
