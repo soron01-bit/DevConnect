@@ -18,18 +18,21 @@ create table if not exists public.profiles (
 alter table public.profiles enable row level security;
 
 -- Policies
+drop policy if exists "Public profiles are viewable by authenticated users" on public.profiles;
 create policy "Public profiles are viewable by authenticated users"
   on public.profiles
   for select
   to authenticated
   using (true);
 
+drop policy if exists "Users can insert their own profile" on public.profiles;
 create policy "Users can insert their own profile"
   on public.profiles
   for insert
   to authenticated
   with check (auth.uid() = id);
 
+drop policy if exists "Users can update their own profile" on public.profiles;
 create policy "Users can update their own profile"
   on public.profiles
   for update
@@ -86,4 +89,15 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row
   execute function public.handle_new_user();
+
+-- Backfill any users who signed up before this migration ran
+insert into public.profiles (id, full_name, username, email, avatar_url)
+select
+  u.id,
+  coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name'),
+  nullif(lower(trim(coalesce(u.raw_user_meta_data ->> 'username', ''))), ''),
+  u.email,
+  u.raw_user_meta_data ->> 'avatar_url'
+from auth.users u
+on conflict (id) do nothing;
 

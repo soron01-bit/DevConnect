@@ -23,6 +23,10 @@ body {
   color: #f4f4f5;
 }
 
+html.devconnect-warm-ambient body {
+  background-color: #0b0907;
+}
+
 /* Subtle custom scrollbar for compact viewports when auth panel is open */
 ::-webkit-scrollbar {
   width: 6px;

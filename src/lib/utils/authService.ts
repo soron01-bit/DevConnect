@@ -322,6 +322,29 @@ export async function requestPasswordReset(email: string): Promise<AuthResult> {
   }
 }
 
+export async function resolvePostAuthDestination(userId: string): Promise<string> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("onboarding_completed, username")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (error || !data) {
+      return "/dashboard";
+    }
+
+    if (data.onboarding_completed === false || !data.username) {
+      return "/onboarding";
+    }
+
+    return "/dashboard";
+  } catch {
+    return "/dashboard";
+  }
+}
+
 export async function signOutUser(): Promise<void> {
   try {
     const supabase = createClient();

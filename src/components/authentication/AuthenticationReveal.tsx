@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { CheckCircle2, LogOut, ShieldCheck, Sparkles } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 import type { AuthMode, AuthUser } from "@/types";
 import {
   getCurrentSessionUser,
-  signOutUser,
+  resolvePostAuthDestination,
 } from "@/lib/utils/authService";
 import { createClient } from "@/lib/supabase/client";
 import { AuthTabs } from "@/components/authentication/AuthTabs";
@@ -24,15 +25,30 @@ export function AuthenticationReveal({
   visible,
   reducedMotion,
 }: AuthenticationRevealProps) {
+  const router = useRouter();
   const [mode, setMode] = useState<AuthMode>("login");
-  const [authenticatedUser, setAuthenticatedUser] = useState<{
-    user: AuthUser;
-    message: string;
-  } | null>(null);
+  const [redirectingTo, setRedirectingTo] = useState<string | null>(null);
   const [oauthError, setOauthError] = useState<string | null>(null);
 
-  // Sync active Supabase session and listen to auth state changes
+  const navigateIntoWorkspace = useCallback(
+    async (userId: string) => {
+      const params = new URLSearchParams(window.location.search);
+      const requestedNext = params.get("next");
+      const destination =
+        requestedNext && requestedNext.startsWith("/")
+          ? requestedNext
+          : await resolvePostAuthDestination(userId);
+
+      setRedirectingTo(destination);
+      router.replace(destination);
+      router.refresh();
+    },
+    [router]
+  );
+
+  // Sync active Supabase session and redirect authenticated users into /dashboard or /onboarding
   useEffect(() => {
+    if (!visible) return;
     let active = true;
 
     const params = new URLSearchParams(window.location.search);
@@ -45,10 +61,7 @@ export function AuthenticationReveal({
 
     void getCurrentSessionUser().then((user) => {
       if (active && user) {
-        setAuthenticatedUser({
-          user,
-          message: "Active Supabase session verified.",
-        });
+        void navigateIntoWorkspace(user.id);
       }
     });
 
@@ -58,7 +71,7 @@ export function AuthenticationReveal({
     } = supabase.auth.onAuthStateChange((event) => {
       if (!active) return;
       if (event === "SIGNED_OUT") {
-        setAuthenticatedUser(null);
+        setRedirectingTo(null);
       }
     });
 
@@ -66,17 +79,11 @@ export function AuthenticationReveal({
       active = false;
       subscription.unsubscribe();
     };
-  }, []);
+  }, [navigateIntoWorkspace, visible]);
 
-  const handleAuthSuccess = (user: AuthUser, message: string) => {
+  const handleAuthSuccess = (user: AuthUser) => {
     setOauthError(null);
-    setAuthenticatedUser({ user, message });
-  };
-
-  const handleSignOut = async () => {
-    await signOutUser();
-    setAuthenticatedUser(null);
-    setMode("login");
+    void navigateIntoWorkspace(user.id);
   };
 
   return (
@@ -120,89 +127,25 @@ export function AuthenticationReveal({
             />
 
             <AnimatePresence mode="wait" initial={false}>
-              {authenticatedUser ? (
+              {redirectingTo ? (
                 <motion.div
-                  key="auth-success-view"
-                  initial={
-                    reducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.96, y: 8 }
-                  }
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={
-                    reducedMotion
-                      ? { opacity: 0 }
-                      : { opacity: 0, scale: 0.97, y: -8 }
-                  }
-                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                  className="space-y-5 py-2"
+                  key="auth-redirect-view"
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="flex flex-col items-center justify-center space-y-4 py-10 text-center"
                 >
-                  <div className="space-y-3 text-center">
-                    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-[#F5A623]/35 bg-[#F5A623]/12 text-[#F5A623] shadow-[0_0_28px_rgba(245,166,35,0.28)]">
-                      <CheckCircle2 className="h-6 w-6" />
-                    </div>
-                    <div className="space-y-1">
-                      <h2 className="font-display text-2xl font-semibold text-[#FFF3DC]">
-                        Spark Connected
-                      </h2>
-                      <p className="text-xs text-zinc-400">
-                        Authenticated via Supabase
-                      </p>
-                    </div>
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[#F5A623]/35 bg-[#F5A623]/12 text-[#F5A623] shadow-[0_0_28px_rgba(245,166,35,0.28)]">
+                    <Sparkles className="h-6 w-6" />
                   </div>
-
-                  <AuthNotification
-                    tone="success"
-                    title="Signed In"
-                    message={authenticatedUser.message}
-                  />
-
-                  <div className="space-y-2.5 rounded-2xl border border-white/10 bg-[#0A0A0D]/75 p-4 text-xs text-zinc-400">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono uppercase tracking-wider text-zinc-500">
-                        Active Session
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[#F5A623]">
-                        <Sparkles className="h-3 w-3" />
-                        {authenticatedUser.user.provider === "google"
-                          ? "Google OAuth"
-                          : "Email & Password"}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium text-[#FFF3DC]">
-                        {authenticatedUser.user.fullName ||
-                          authenticatedUser.user.email}
-                      </p>
-                      {authenticatedUser.user.username && (
-                        <p className="text-[#D49B4B]">
-                          @{authenticatedUser.user.username}
-                        </p>
-                      )}
-                      <p className="mt-0.5 text-zinc-400">
-                        {authenticatedUser.user.email}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 border-t border-white/8 pt-2.5 text-[11px] text-zinc-400">
-                      <ShieldCheck className="h-3.5 w-3.5 text-[#D49B4B]" />
-                      <span>
-                        {authenticatedUser.user.rememberMe
-                          ? "Remember Me active — session persisted"
-                          : "Temporary session — signs out when tab closes"}
-                      </span>
-                    </div>
+                  <div className="space-y-1">
+                    <h2 className="font-display text-xl font-semibold text-[#FFF3DC]">
+                      Entering DevConnect
+                    </h2>
+                    <p className="text-xs text-zinc-400">
+                      Session verified. Loading your workspace...
+                    </p>
                   </div>
-
-                  <motion.button
-                    type="button"
-                    onClick={handleSignOut}
-                    whileHover={{ scale: 1.01 }}
-                    whileTap={{ scale: 0.985 }}
-                    className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-white/12 bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-zinc-200 transition-colors hover:border-[#D49B4B]/45 hover:bg-white/[0.08] hover:text-[#FFF3DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5A623]"
-                  >
-                    <LogOut className="h-3.5 w-3.5 text-[#D49B4B]" />
-                    <span>Sign Out</span>
-                  </motion.button>
+                  <Loader2 className="h-5 w-5 animate-spin text-[#F5A623]" />
                 </motion.div>
               ) : (
                 <motion.div
