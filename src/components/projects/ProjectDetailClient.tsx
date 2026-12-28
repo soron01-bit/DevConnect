@@ -24,6 +24,11 @@ import {
 } from "@/lib/utils/mediaAndNotify";
 import { Avatar, Badge, Card } from "@/components/ui/primitives";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
+import {
+  ProjectVisibilityBadge,
+  ProjectVisibilityControl,
+  type ProjectVisibility,
+} from "@/components/projects/ProjectVisibilityControl";
 
 export interface ProjectDetailData {
   id: string;
@@ -307,6 +312,7 @@ export function ProjectDetailClient({
         </div>
         <div className="space-y-4 p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-2">
+            <ProjectVisibilityBadge visibility={project.visibility} />
             <Badge variant="amber" className="capitalize">
               {project.status}
             </Badge>
@@ -360,6 +366,23 @@ export function ProjectDetailClient({
           </div>
         </div>
       </Card>
+
+      {project.isOwner && (
+        <Card className="p-5 sm:p-6">
+          <ProjectVisibilityControl
+            value={project.visibility === "private" ? "private" : "public"}
+            projectId={project.id}
+            actorId={currentUserId}
+            onChange={(next: ProjectVisibility) =>
+              setProject((p) => ({ ...p, visibility: next }))
+            }
+            onSaved={(_next, status) => {
+              setNotice(status);
+              router.refresh();
+            }}
+          />
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">

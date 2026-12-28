@@ -35,7 +35,7 @@ async function ProjectsLoader({
     supabase
       .from("projects")
       .select(
-        "id, owner_id, title, short_description, cover_url, category, difficulty, status, recruitment_status, team_size_limit, open_positions, technologies, updated_at"
+        "id, owner_id, title, short_description, cover_url, category, difficulty, visibility, status, recruitment_status, team_size_limit, open_positions, technologies, updated_at"
       )
       .order("updated_at", { ascending: false })
       .limit(50),
@@ -91,6 +91,7 @@ async function ProjectsLoader({
       coverUrl: p.cover_url ? String(p.cover_url) : null,
       category: String(p.category || "web"),
       difficulty: String(p.difficulty || "intermediate"),
+      visibility: p.visibility === "private" ? "private" : "public",
       status: String(p.status || "active"),
       recruitmentStatus: String(p.recruitment_status || "open"),
       teamSizeLimit: Number(p.team_size_limit ?? 5),

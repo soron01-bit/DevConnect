@@ -28,6 +28,7 @@ import {
 import { Avatar, Badge, Card } from "@/components/ui/primitives";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
 import { ProfilePhotoControl } from "@/components/shared/ProfilePhotoControl";
+import { ProjectVisibilityBadge } from "@/components/projects/ProjectVisibilityControl";
 import type { AvailabilityStatus, ExperienceLevel } from "@/types/dashboard";
 
 export interface DeveloperProfileViewData {
@@ -67,6 +68,7 @@ export interface DeveloperProfileViewData {
     title: string;
     shortDescription: string;
     status: string;
+    visibility: "public" | "private";
     technologies: string[];
   }[];
 }
@@ -607,7 +609,12 @@ export function DeveloperProfileClient({
                       <p className="font-display text-sm font-semibold text-[#FFF3DC]">
                         {proj.title}
                       </p>
-                      <Badge variant="amber">{proj.status}</Badge>
+                      <div className="flex items-center gap-1.5">
+                        {profile.isOwner && (
+                          <ProjectVisibilityBadge visibility={proj.visibility} />
+                        )}
+                        <Badge variant="amber">{proj.status}</Badge>
+                      </div>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-zinc-400">
                       {proj.shortDescription}

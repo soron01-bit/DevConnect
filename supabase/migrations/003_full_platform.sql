@@ -62,7 +62,12 @@ alter table public.project_skills enable row level security;
 
 drop policy if exists "Project skills viewable by authenticated users" on public.project_skills;
 create policy "Project skills viewable by authenticated users"
-  on public.project_skills for select to authenticated using (true);
+  on public.project_skills for select to authenticated
+  using (
+    public.is_public_project(project_id)
+    or public.is_project_owner(project_id, auth.uid())
+    or public.is_project_member(project_id, auth.uid())
+  );
 
 drop policy if exists "Project owners manage project skills" on public.project_skills;
 create policy "Project owners manage project skills"

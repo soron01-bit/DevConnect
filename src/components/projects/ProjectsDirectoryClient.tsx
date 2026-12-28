@@ -6,6 +6,9 @@ import {
   ArrowUpRight,
   Bookmark,
   FolderGit2,
+  Globe,
+  Loader2,
+  Lock,
   Plus,
   Search,
   Users,
@@ -13,6 +16,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { Avatar, Badge, Card } from "@/components/ui/primitives";
 import { SchemaNoticeBanner } from "@/components/shared/SchemaNoticeBanner";
+import { ProjectVisibilityBadge } from "@/components/projects/ProjectVisibilityControl";
 
 export interface ProjectDirectoryItem {
   id: string;
@@ -22,6 +26,7 @@ export interface ProjectDirectoryItem {
   coverUrl: string | null;
   category: string;
   difficulty: string;
+  visibility: "public" | "private";
   status: string;
   recruitmentStatus: string;
   teamSizeLimit: number;
@@ -58,6 +63,7 @@ export function ProjectsDirectoryClient({
   const [difficultyFilter, setDifficultyFilter] = useState("all");
   const [onlyOpen, setOnlyOpen] = useState(false);
   const [sortBy, setSortBy] = useState<"recent" | "popular">("recent");
+  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const availableTechs = useMemo(() => {
     const set = new Set<string>();
@@ -69,6 +75,9 @@ export function ProjectsDirectoryClient({
     const q = query.trim().toLowerCase();
     return projects
       .filter((p) => {
+        if (scope === "all" && p.visibility !== "public") {
+          return false;
+        }
         if (scope === "mine" && p.ownerId !== currentUserId && !p.isMember) {
           return false;
         }
@@ -156,6 +165,32 @@ export function ProjectsDirectoryClient({
     }
   };
 
+  const toggleVisibility = async (proj: ProjectDirectoryItem) => {
+    if (proj.ownerId !== currentUserId || togglingId === proj.id) return;
+    const next = proj.visibility === "private" ? "public" : "private";
+    setTogglingId(proj.id);
+    setProjects((prev) =>
+      prev.map((p) => (p.id === proj.id ? { ...p, visibility: next } : p))
+    );
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("projects")
+        .update({ visibility: next })
+        .eq("id", proj.id)
+        .eq("owner_id", currentUserId);
+      if (error) throw error;
+    } catch {
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === proj.id ? { ...p, visibility: proj.visibility } : p
+        )
+      );
+    } finally {
+      setTogglingId(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -164,7 +199,9 @@ export function ProjectsDirectoryClient({
             {scope === "mine" ? "My Projects" : "Explore Projects"}
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Find open-source and collaborative developer teams or launch your own.
+            {scope === "mine"
+              ? "Manage both your Public and Private projects, or switch visibility anytime."
+              : "Discover Public projects open to the community. Your Private projects stay under My Projects."}
           </p>
         </div>
 
@@ -318,7 +355,10 @@ export function ProjectsDirectoryClient({
                       className="h-full w-full object-cover"
                     />
                   )}
-                  <div className="absolute left-3 top-3 flex gap-1.5">
+                  <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
+                    {scope === "mine" && (
+                      <ProjectVisibilityBadge visibility={proj.visibility} />
+                    )}
                     <Badge variant="amber" className="capitalize">
                       {proj.status}
                     </Badge>
@@ -388,13 +428,42 @@ export function ProjectsDirectoryClient({
                   <span>{proj.openPositions} open roles</span>
                 </div>
 
-                <Link
-                  href={`/projects/${proj.id}`}
-                  className="inline-flex items-center gap-1 font-medium text-[#F5A623] hover:underline"
-                >
-                  <span>View</span>
-                  <ArrowUpRight className="h-3.5 w-3.5" />
-                </Link>
+                <div className="flex items-center gap-2.5">
+                  {scope === "mine" && proj.ownerId === currentUserId && (
+                    <button
+                      type="button"
+                      disabled={togglingId === proj.id}
+                      onClick={() => void toggleVisibility(proj)}
+                      title={
+                        proj.visibility === "private"
+                          ? "Make Public (show in Explore)"
+                          : "Make Private (members only)"
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-[11px] font-medium text-zinc-300 hover:border-[#D49B4B]/40 hover:text-[#FFF3DC] disabled:opacity-50"
+                    >
+                      {togglingId === proj.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin text-[#F5A623]" />
+                      ) : proj.visibility === "private" ? (
+                        <Globe className="h-3 w-3 text-emerald-400" />
+                      ) : (
+                        <Lock className="h-3 w-3 text-amber-300" />
+                      )}
+                      <span>
+                        {proj.visibility === "private"
+                          ? "Make Public"
+                          : "Make Private"}
+                      </span>
+                    </button>
+                  )}
+
+                  <Link
+                    href={`/projects/${proj.id}`}
+                    className="inline-flex items-center gap-1 font-medium text-[#F5A623] hover:underline"
+                  >
+                    <span>View</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
               </div>
             </Card>
           ))}

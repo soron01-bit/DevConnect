@@ -8,6 +8,10 @@ import { createClient } from "@/lib/supabase/client";
 import { formatBytes, uploadUserMedia } from "@/lib/utils/mediaAndNotify";
 import { Card } from "@/components/ui/primitives";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
+import {
+  ProjectVisibilityControl,
+  type ProjectVisibility,
+} from "@/components/projects/ProjectVisibilityControl";
 
 export function CreateProjectForm({ userId }: { userId: string }) {
   const router = useRouter();
@@ -269,7 +273,7 @@ export function CreateProjectForm({ userId }: { userId: string }) {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <label className="block text-xs font-medium text-zinc-300">
                 Category
@@ -305,23 +309,12 @@ export function CreateProjectForm({ userId }: { userId: string }) {
                 <option value="advanced">Advanced</option>
               </select>
             </div>
-
-            <div className="space-y-1.5">
-              <label className="block text-xs font-medium text-zinc-300">
-                Visibility
-              </label>
-              <select
-                value={visibility}
-                onChange={(e) =>
-                  setVisibility(e.target.value as "public" | "private")
-                }
-                className="min-h-[42px] w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3 text-xs text-zinc-100"
-              >
-                <option value="public">Public</option>
-                <option value="private">Private (Members only)</option>
-              </select>
-            </div>
           </div>
+
+          <ProjectVisibilityControl
+            value={visibility}
+            onChange={(next: ProjectVisibility) => setVisibility(next)}
+          />
 
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">

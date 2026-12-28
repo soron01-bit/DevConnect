@@ -43,6 +43,8 @@ async function DeveloperProfileLoader({ username }: { username: string }) {
   }
 
   const targetId = String(target.id);
+  const isOwner = viewer.id === targetId;
+
   const [
     skillsRes,
     expRes,
@@ -66,12 +68,17 @@ async function DeveloperProfileLoader({ username }: { username: string }) {
       .select("id, institution, degree, period")
       .eq("user_id", targetId)
       .order("created_at", { ascending: false }),
-    supabase
-      .from("projects")
-      .select("id, title, short_description, status, technologies")
-      .eq("owner_id", targetId)
-      .eq("visibility", "public")
-      .order("updated_at", { ascending: false }),
+    (isOwner
+      ? supabase
+          .from("projects")
+          .select("id, title, short_description, status, visibility, technologies")
+          .eq("owner_id", targetId)
+      : supabase
+          .from("projects")
+          .select("id, title, short_description, status, visibility, technologies")
+          .eq("owner_id", targetId)
+          .eq("visibility", "public")
+    ).order("updated_at", { ascending: false }),
     supabase
       .from("follows")
       .select("follower_id", { count: "exact", head: true })
@@ -113,7 +120,7 @@ async function DeveloperProfileLoader({ username }: { username: string }) {
     followersCount: followersRes.count ?? 0,
     followingCount: followingRes.count ?? 0,
     isFollowing: Boolean(isFollowingRes.data),
-    isOwner: viewer.id === targetId,
+    isOwner,
     experiences: (expRes.data ?? []).map((e) => ({
       id: String(e.id),
       role: String(e.role),
@@ -132,6 +139,7 @@ async function DeveloperProfileLoader({ username }: { username: string }) {
       title: String(p.title),
       shortDescription: String(p.short_description),
       status: String(p.status),
+      visibility: p.visibility === "private" ? "private" : "public",
       technologies: (p.technologies ?? []) as string[],
     })),
   };
