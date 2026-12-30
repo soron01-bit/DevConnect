@@ -103,8 +103,16 @@ export function CreateProjectForm({ userId }: { userId: string }) {
           team_size_limit: Math.max(1, Math.min(50, teamSizeLimit)),
           open_positions: Math.max(0, Math.min(20, openPositions)),
           technologies,
-          github_url: githubUrl.trim() || null,
-          live_url: liveUrl.trim() || null,
+          github_url: githubUrl.trim()
+            ? /^https?:\/\//i.test(githubUrl.trim())
+              ? githubUrl.trim()
+              : `https://${githubUrl.trim()}`
+            : null,
+          live_url: liveUrl.trim()
+            ? /^https?:\/\//i.test(liveUrl.trim())
+              ? liveUrl.trim()
+              : `https://${liveUrl.trim()}`
+            : null,
         })
         .select("id")
         .single();

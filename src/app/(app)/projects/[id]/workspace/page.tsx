@@ -115,9 +115,20 @@ async function WorkspaceLoader({ projectId }: { projectId: string }) {
         id: String(project.id),
         title: String(project.title),
         shortDescription: String(project.short_description),
+        detailedDescription: project.detailed_description
+          ? String(project.detailed_description)
+          : null,
+        coverUrl: project.cover_url ? String(project.cover_url) : null,
+        category: String(project.category || "web"),
+        difficulty: String(project.difficulty || "intermediate"),
         status: String(project.status),
         recruitmentStatus: String(project.recruitment_status),
         visibility: String(project.visibility),
+        teamSizeLimit: Number(project.team_size_limit ?? 5),
+        openPositions: Number(project.open_positions ?? 0),
+        technologies: (project.technologies ?? []) as string[],
+        githubUrl: project.github_url ? String(project.github_url) : null,
+        liveUrl: project.live_url ? String(project.live_url) : null,
         isOwner,
       }}
       initialTasks={initialTasks}

@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Activity,
   ArrowLeft,
@@ -21,11 +20,11 @@ import { createClient } from "@/lib/supabase/client";
 import { emitNotification, uploadUserMedia } from "@/lib/utils/mediaAndNotify";
 import { Avatar, Badge, Card } from "@/components/ui/primitives";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
+import { ProjectVisibilityBadge } from "@/components/projects/ProjectVisibilityControl";
 import {
-  ProjectVisibilityBadge,
-  ProjectVisibilityControl,
-  type ProjectVisibility,
-} from "@/components/projects/ProjectVisibilityControl";
+  ProjectSettingsForm,
+  type EditableProjectSettings,
+} from "@/components/projects/ProjectSettingsForm";
 
 export type TaskStatus =
   | "backlog"
@@ -76,9 +75,18 @@ interface WorkspaceClientProps {
     id: string;
     title: string;
     shortDescription: string;
+    detailedDescription: string | null;
+    coverUrl: string | null;
+    category: string;
+    difficulty: string;
     status: string;
     recruitmentStatus: string;
     visibility: string;
+    teamSizeLimit: number;
+    openPositions: number;
+    technologies: string[];
+    githubUrl: string | null;
+    liveUrl: string | null;
     isOwner: boolean;
   };
   initialTasks: WorkspaceTask[];
@@ -104,7 +112,6 @@ export function WorkspaceClient({
   initialFiles,
   initialActivity,
 }: WorkspaceClientProps) {
-  const router = useRouter();
   const [project, setProject] = useState(initialProject);
   const [tab, setTab] = useState<
     "kanban" | "team" | "files" | "activity" | "settings"
@@ -115,8 +122,6 @@ export function WorkspaceClient({
     useState<WorkspaceActivityItem[]>(initialActivity);
   const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
-  const [savingSettings, setSavingSettings] = useState(false);
 
   // Create Task modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -377,45 +382,6 @@ export function WorkspaceClient({
     }
   };
 
-  const handleUpdateSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    setSettingsNotice(null);
-    setSavingSettings(true);
-    try {
-      const supabase = createClient();
-      const { error: err } = await supabase
-        .from("projects")
-        .update({
-          status: project.status,
-          recruitment_status: project.recruitmentStatus,
-          visibility: project.visibility,
-        })
-        .eq("id", project.id)
-        .eq("owner_id", currentUserId);
-      if (err) {
-        setError(err.message);
-        return;
-      }
-
-      await supabase.from("project_activity").insert({
-        project_id: project.id,
-        actor_id: currentUserId,
-        action: "settings_updated",
-        details: `Updated workspace settings (${project.status}, ${project.recruitmentStatus}, ${project.visibility})`,
-      });
-
-      setSettingsNotice(
-        project.visibility === "private"
-          ? "Workspace settings saved. Project is Private (hidden from discovery and non-members)."
-          : "Workspace settings saved. Project is Public (visible in Explore, Search, and profiles)."
-      );
-      router.refresh();
-    } finally {
-      setSavingSettings(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -664,68 +630,31 @@ export function WorkspaceClient({
 
       {/* Settings Tab (Owner) */}
       {tab === "settings" && project.isOwner && (
-        <Card className="max-w-2xl p-6">
-          <form onSubmit={handleUpdateSettings} className="space-y-5">
-            {settingsNotice && (
-              <AuthNotification
-                tone="success"
-                title="Settings Updated"
-                message={settingsNotice}
-                onDismiss={() => setSettingsNotice(null)}
-              />
-            )}
-
-            <ProjectVisibilityControl
-              value={
-                project.visibility === "private" ? "private" : "public"
-              }
-              onChange={(next: ProjectVisibility) =>
-                setProject((p) => ({ ...p, visibility: next }))
-              }
-            />
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label className="text-xs text-zinc-300">Project Status</label>
-                <select
-                  value={project.status}
-                  onChange={(e) =>
-                    setProject((p) => ({ ...p, status: e.target.value }))
-                  }
-                  className="h-10 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3 text-xs text-zinc-100"
-                >
-                  <option value="planning">Planning</option>
-                  <option value="active">Active</option>
-                  <option value="completed">Completed</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs text-zinc-300">Recruitment</label>
-                <select
-                  value={project.recruitmentStatus}
-                  onChange={(e) =>
-                    setProject((p) => ({
-                      ...p,
-                      recruitmentStatus: e.target.value,
-                    }))
-                  }
-                  className="h-10 w-full rounded-xl border border-white/10 bg-[#0B0B10] px-3 text-xs text-zinc-100"
-                >
-                  <option value="open">Open</option>
-                  <option value="paused">Paused</option>
-                  <option value="closed">Closed</option>
-                </select>
-              </div>
-            </div>
-            <button
-              type="submit"
-              disabled={savingSettings}
-              className="rounded-xl bg-gradient-to-r from-[#F5A623] to-[#D49B4B] px-5 py-2.5 text-xs font-semibold text-[#0B0A08] disabled:opacity-60"
-            >
-              {savingSettings ? "Saving..." : "Save Workspace Settings"}
-            </button>
-          </form>
+        <Card className="max-w-3xl p-6">
+          <div className="mb-5">
+            <h2 className="font-display text-lg font-semibold text-[#FFF3DC]">
+              Project & Workspace Settings
+            </h2>
+            <p className="mt-1 text-xs text-zinc-400">
+              Edit title, descriptions, Live Demo & GitHub URLs, cover photo, tech stack, recruitment, or visibility anytime.
+            </p>
+          </div>
+          <ProjectSettingsForm
+            project={project}
+            userId={currentUserId}
+            onSaved={(updated: EditableProjectSettings) => {
+              setProject((prev) => ({ ...prev, ...updated }));
+              setActivity((prev) => [
+                {
+                  id: `local_${Date.now()}`,
+                  action: "settings_updated",
+                  details: `Updated project settings (${updated.status}, ${updated.visibility}${updated.liveUrl ? ", live link updated" : ""})`,
+                  createdAt: new Date().toISOString(),
+                },
+                ...prev,
+              ]);
+            }}
+          />
         </Card>
       )}
 
