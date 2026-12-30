@@ -49,13 +49,13 @@ function applyThemeToDocument(resolved: ResolvedTheme) {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // Audio must be OFF by default and require explicit user interaction
   const [soundEnabled, setSoundEnabled] = useState(false);
-  const [theme, setThemeState] = useState<AppThemeMode>("dark");
-  const [systemPref, setSystemPref] = useState<ResolvedTheme>("dark");
+  const [theme, setThemeState] = useState<AppThemeMode>("light");
+  const [systemPref, setSystemPref] = useState<ResolvedTheme>("light");
   const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     let active = true;
-    let stored: AppThemeMode = "dark";
+    let stored: AppThemeMode = "light";
     try {
       const raw = window.localStorage.getItem(THEME_STORAGE_KEY);
       if (raw === "dark" || raw === "light" || raw === "system") {
