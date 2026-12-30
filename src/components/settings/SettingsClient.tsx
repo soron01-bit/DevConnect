@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { validatePasswordPolicy } from "@/lib/utils/passwordPolicy";
+import { useAppTheme, type AppThemeMode } from "@/components/shared/ThemeProvider";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
 import { Badge, Card } from "@/components/ui/primitives";
 import { SchemaNoticeBanner } from "@/components/shared/SchemaNoticeBanner";
@@ -74,9 +75,7 @@ export function SettingsClient({
   const [emailMessages, setEmailMessages] = useState(initial.emailMessages);
   const [inAppAll, setInAppAll] = useState(initial.inAppAll);
 
-  const [themeSurface, setThemeSurface] = useState<
-    "obsidian" | "warm" | "system"
-  >("obsidian");
+  const { theme, setTheme } = useAppTheme();
 
   const [ghUsername, setGhUsername] = useState(initial.githubConnectedUsername);
   const [ghRepos, setGhRepos] = useState<
@@ -249,14 +248,12 @@ export function SettingsClient({
     }
   };
 
-  const applyAppearance = (mode: "obsidian" | "warm" | "system") => {
-    setThemeSurface(mode);
-    if (mode === "warm") {
-      document.documentElement.classList.add("devconnect-warm-ambient");
-    } else {
-      document.documentElement.classList.remove("devconnect-warm-ambient");
-    }
-    setNotice({ tone: "success", text: `Workspace theme set to ${mode}.` });
+  const applyAppearance = (mode: AppThemeMode) => {
+    setTheme(mode);
+    setNotice({
+      tone: "success",
+      text: `Workspace appearance set to ${mode} mode.`,
+    });
   };
 
   const handleDisconnectGithub = async () => {
@@ -544,27 +541,32 @@ export function SettingsClient({
 
           {section === "appearance" && (
             <div className="space-y-4">
-              <h2 className="font-display text-lg font-semibold text-[#FFF3DC]">
-                Appearance
-              </h2>
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[#FFF3DC]">
+                  Appearance
+                </h2>
+                <p className="mt-1 text-xs text-zinc-400">
+                  Switch your authenticated workspace between Dark, Light, or System preference. The cinematic lamp landing page stays dark.
+                </p>
+              </div>
               <div className="grid gap-3 sm:grid-cols-3">
-                {(["obsidian", "warm", "system"] as const).map((m) => (
+                {(["dark", "light", "system"] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
                     onClick={() => applyAppearance(m)}
-                    className={`rounded-2xl border p-4 text-left capitalize ${
-                      themeSurface === m
+                    className={`rounded-2xl border p-4 text-left capitalize transition-colors ${
+                      theme === m
                         ? "border-[#F5A623]/60 bg-[#F5A623]/12 text-[#FFF3DC]"
                         : "border-white/10 bg-[#0B0B10] text-zinc-300"
                     }`}
                   >
                     <p className="font-display text-sm font-semibold">{m}</p>
                     <p className="mt-1 text-[11px] text-zinc-400">
-                      {m === "obsidian"
+                      {m === "dark"
                         ? "Deep studio charcoal"
-                        : m === "warm"
-                        ? "Warm lamp-lit amber tint"
+                        : m === "light"
+                        ? "Crisp daylight studio paper"
                         : "Follow OS preference"}
                     </p>
                   </button>

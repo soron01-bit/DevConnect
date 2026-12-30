@@ -91,7 +91,7 @@ export function Avatar({
     <div
       aria-label={name}
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full border border-[#D49B4B]/35 bg-gradient-to-br from-[#2A2216] via-[#191714] to-[#111115] font-display font-semibold text-[#FFF3DC]",
+        "devconnect-avatar-fallback flex shrink-0 items-center justify-center rounded-full border border-[#D49B4B]/35 bg-gradient-to-br from-[#2A2216] via-[#191714] to-[#111115] font-display font-semibold text-[#FFF3DC]",
         dims,
         className
       )}

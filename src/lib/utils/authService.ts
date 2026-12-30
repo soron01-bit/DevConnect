@@ -226,7 +226,7 @@ export async function signUpWithEmail(
       return {
         success: true,
         confirmationRequired: true,
-        message: `Confirmation link sent to ${email}. Verify your email to sign in.`,
+        message: `Verification code sent to ${email}. Enter the code below to activate your account.`,
       };
     }
 
@@ -245,6 +245,101 @@ export async function signUpWithEmail(
         err instanceof Error
           ? err.message
           : "Network error while creating your account.",
+    };
+  }
+}
+
+export async function verifySignupCode(
+  email: string,
+  code: string,
+  fullName?: string,
+  username?: string
+): Promise<AuthResult> {
+  const normalized = email.trim().toLowerCase();
+  const cleanCode = code.replace(/\s+/g, "");
+
+  if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    return { success: false, error: "Enter the email address you signed up with." };
+  }
+  if (!/^\d{6,8}$/.test(cleanCode)) {
+    return {
+      success: false,
+      error: "Enter the 6-to-8 digit verification code sent to your email.",
+    };
+  }
+
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase.auth.verifyOtp({
+      email: normalized,
+      token: cleanCode,
+      type: "signup",
+    });
+
+    if (error || !data.user) {
+      return {
+        success: false,
+        error:
+          error?.message ||
+          "Invalid or expired verification code. Request a new code and try again.",
+      };
+    }
+
+    const cleanUsername = username?.trim().toLowerCase() || undefined;
+    await syncProfileSafely(data.user, fullName?.trim() || undefined, cleanUsername);
+    setRememberPreference(true);
+
+    return {
+      success: true,
+      user: mapSupabaseUser(data.user, {
+        full_name: fullName?.trim(),
+        username: cleanUsername,
+      }),
+      message: "Email verified! Setting up your DevConnect workspace...",
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "Could not verify email code.",
+    };
+  }
+}
+
+export async function resendSignupCode(email: string): Promise<AuthResult> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    return { success: false, error: "Enter a valid email address first." };
+  }
+
+  try {
+    const supabase = createClient();
+    const redirectTo =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/auth/callback`
+        : undefined;
+
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: normalized,
+      options: { emailRedirectTo: redirectTo },
+    });
+
+    if (error) {
+      return { success: false, error: error.message };
+    }
+
+    return {
+      success: true,
+      message: `A fresh verification code has been sent to ${normalized}.`,
+    };
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Could not resend verification code.",
     };
   }
 }

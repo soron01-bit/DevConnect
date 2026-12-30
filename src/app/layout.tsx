@@ -35,6 +35,8 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-theme="dark"
+      suppressHydrationWarning
       className={`${inter.variable} ${manrope.variable} ${spaceGrotesk.variable} h-full dark antialiased`}
     >
       <body className="min-h-full bg-[#070709] font-sans text-zinc-100 antialiased selection:bg-[#F5A623]/30 selection:text-[#FFF3DC]">

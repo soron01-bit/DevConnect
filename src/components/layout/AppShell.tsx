@@ -36,11 +36,11 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-dvh bg-[#070709] text-zinc-100">
+    <div className="devconnect-app-shell min-h-dvh bg-[#070709] text-zinc-100 transition-colors duration-200">
       {/* Subtle ambient background glow inspired by the DevConnect lamp */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_22%_12%,rgba(245,166,35,0.08),transparent_42%),radial-gradient(circle_at_85%_85%,rgba(212,155,75,0.05),transparent_45%)]"
+        className="devconnect-shell-glow pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_22%_12%,rgba(245,166,35,0.08),transparent_42%),radial-gradient(circle_at_85%_85%,rgba(212,155,75,0.05),transparent_45%)]"
       />
 
       <AppSidebar

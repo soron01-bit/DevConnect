@@ -23,11 +23,135 @@ body {
   color: #f4f4f5;
 }
 
-html.devconnect-warm-ambient body {
-  background-color: #0b0907;
+/*
+ * Authenticated Application Light Mode (.devconnect-app-shell)
+ * Scoped cleanly so the landing room (/) remains dark until the user pulls the lamp cord.
+ */
+html[data-theme="light"] .devconnect-app-shell {
+  background-color: #f5f3ee !important;
+  color: #181612 !important;
+  color-scheme: light;
 }
 
-/* Subtle custom scrollbar for compact viewports when auth panel is open */
+html[data-theme="light"] .devconnect-app-shell .devconnect-shell-glow {
+  background: radial-gradient(
+      circle at 22% 12%,
+      rgba(245, 166, 35, 0.14),
+      transparent 44%
+    ),
+    radial-gradient(
+      circle at 85% 85%,
+      rgba(212, 155, 75, 0.1),
+      transparent 48%
+    ) !important;
+}
+
+/* Light surfaces: Canvas, Sidebar, Header, Cards & Inputs */
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#070709]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#09090D]"] {
+  background-color: #f5f3ee !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#0B0B0F]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#0B0B10]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#0A0A0E]"] {
+  background-color: #ffffff !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#111116]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#121218]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#141418]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#181820]"] {
+  background-color: rgba(255, 255, 255, 0.94) !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#111116]"]:not(.shadow-none) {
+  box-shadow: 0 10px 30px rgba(24, 22, 18, 0.06), 0 1px 3px rgba(24, 22, 18, 0.05) !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="bg-white/[0.02]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-white/[0.03]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-white/[0.04]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-white/[0.05]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-white/[0.06]"] {
+  background-color: rgba(24, 22, 18, 0.045) !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="hover:bg-white/[0.04]"]:hover,
+html[data-theme="light"] .devconnect-app-shell [class*="hover:bg-white/[0.05]"]:hover,
+html[data-theme="light"] .devconnect-app-shell [class*="hover:bg-white/[0.06]"]:hover,
+html[data-theme="light"] .devconnect-app-shell [class*="hover:bg-white/[0.1]"]:hover {
+  background-color: rgba(24, 22, 18, 0.08) !important;
+}
+
+/* Borders */
+html[data-theme="light"] .devconnect-app-shell [class*="border-white/8"],
+html[data-theme="light"] .devconnect-app-shell [class*="border-white/10"],
+html[data-theme="light"] .devconnect-app-shell [class*="border-white/12"],
+html[data-theme="light"] .devconnect-app-shell [class*="border-white/15"],
+html[data-theme="light"] .devconnect-app-shell [class*="border-white/20"] {
+  border-color: rgba(24, 22, 18, 0.12) !important;
+}
+
+/* Typography contrast in Light Mode */
+html[data-theme="light"] .devconnect-app-shell [class*="text-[#FFF3DC]"],
+html[data-theme="light"] .devconnect-app-shell [class*="text-zinc-100"] {
+  color: #171512 !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="text-zinc-200"] {
+  color: #27241e !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="text-zinc-300"] {
+  color: #3f3a32 !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="text-zinc-400"] {
+  color: #5d564b !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="text-zinc-500"] {
+  color: #746c5f !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="text-[#F5A623]"] {
+  color: #b56a00 !important;
+}
+
+/* Keep solid amber CTA buttons & dark photo overlays crisp in Light Mode */
+html[data-theme="light"] .devconnect-app-shell [class*="bg-gradient-to-r"][class*="from-[#F5A623]"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-[#F5A623]"]:not([class*="bg-[#F5A623]/"]) {
+  color: #0b0a08 !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="bg-black/60"],
+html[data-theme="light"] .devconnect-app-shell [class*="bg-black/65"] {
+  background-color: rgba(16, 15, 13, 0.72) !important;
+  color: #f4f4f5 !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell .devconnect-avatar-fallback {
+  color: #fff3dc !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="bg-emerald-500/12"],
+html[data-theme="light"] .devconnect-app-shell [class*="text-emerald-300"] {
+  color: #047857 !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell [class*="text-red-300"],
+html[data-theme="light"] .devconnect-app-shell [class*="text-red-400"] {
+  color: #b91c1c !important;
+}
+
+html[data-theme="light"] .devconnect-app-shell select,
+html[data-theme="light"] .devconnect-app-shell input,
+html[data-theme="light"] .devconnect-app-shell textarea {
+  color-scheme: light;
+}
+
+/* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
 }
@@ -43,4 +167,12 @@ html.devconnect-warm-ambient body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: #d49b4b;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background: #ebe7de;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #c8c0b0;
 }

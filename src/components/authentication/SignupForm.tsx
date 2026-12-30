@@ -1,19 +1,27 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
+  ArrowLeft,
   ArrowRight,
   AtSign,
   Check,
   Eye,
   EyeOff,
+  KeyRound,
   Loader2,
   Lock,
   Mail,
+  RefreshCw,
   User,
 } from "lucide-react";
-import { continueWithGoogle, signUpWithEmail } from "@/lib/utils/authService";
+import {
+  continueWithGoogle,
+  resendSignupCode,
+  signUpWithEmail,
+  verifySignupCode,
+} from "@/lib/utils/authService";
 import { evaluatePasswordPolicy } from "@/lib/utils/passwordPolicy";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
 import type { AuthUser } from "@/types";
@@ -44,8 +52,20 @@ export function SignupForm({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
+  const [pendingVerification, setPendingVerification] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [confirmationMessage, setConfirmationMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(
+      () => setResendCooldown((prev) => Math.max(0, prev - 1)),
+      1000
+    );
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
 
   const [fieldErrors, setFieldErrors] = useState<
     Partial<Record<SignupField, string>>
@@ -142,13 +162,53 @@ export function SignupForm({
       if (result.confirmationRequired || !result.user) {
         setConfirmationMessage(
           result.message ??
-            "Check your email inbox for a verification link before signing in."
+            `Verification code sent to ${email.trim().toLowerCase()}. Enter it below.`
         );
+        setResendCooldown(60);
+        setPendingVerification(true);
         return;
       }
       onAuthSuccess(
         result.user,
         result.message ?? "Your DevConnect account is ready."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setIsLoading(true);
+    try {
+      const result = await verifySignupCode(email, otpCode, fullName, username);
+      if (!result.success || !result.user) {
+        setError(result.error ?? "Invalid or expired verification code.");
+        return;
+      }
+      onAuthSuccess(
+        result.user,
+        result.message ?? "Email verified! Opening DevConnect..."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    if (resendCooldown > 0 || isLoading) return;
+    setError(null);
+    setIsLoading(true);
+    try {
+      const result = await resendSignupCode(email);
+      if (!result.success) {
+        setError(result.error ?? "Could not resend verification code.");
+        return;
+      }
+      setResendCooldown(60);
+      setConfirmationMessage(
+        result.message ?? "A fresh verification code has been sent."
       );
     } finally {
       setIsLoading(false);
@@ -171,6 +231,135 @@ export function SignupForm({
       setIsGoogleLoading(false);
     }
   };
+
+  if (pendingVerification) {
+    return (
+      <form onSubmit={handleVerifyOtp} noValidate className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="font-display text-2xl font-semibold tracking-tight text-[#FFF3DC]">
+            Verify Your Email
+          </h2>
+          <p className="text-sm text-zinc-400">
+            Enter the unique verification code sent to{" "}
+            <span className="font-medium text-zinc-200">{email.trim()}</span>.
+          </p>
+        </div>
+
+        <AnimatePresence mode="wait">
+          {error && (
+            <AuthNotification
+              key="verify-error"
+              tone="error"
+              title="Verification Failed"
+              message={error}
+              onDismiss={() => setError(null)}
+            />
+          )}
+          {confirmationMessage && (
+            <AuthNotification
+              key="verify-sent"
+              tone="success"
+              title="Code Sent"
+              message={confirmationMessage}
+              onDismiss={() => setConfirmationMessage(null)}
+            />
+          )}
+        </AnimatePresence>
+
+        <div className="space-y-1.5">
+          <label
+            htmlFor="verify-signup-email"
+            className="block text-xs font-medium tracking-wide text-zinc-300"
+          >
+            Email Address
+          </label>
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+            <input
+              id="verify-signup-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="name@example.com"
+              className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#0C0C10]/85 py-2.5 pl-10 pr-4 text-base text-zinc-100 placeholder:text-zinc-600 focus:border-[#F5A623]/60 focus:outline-none sm:text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="signup-otp-code"
+              className="block text-xs font-medium tracking-wide text-zinc-300"
+            >
+              Verification Code
+            </label>
+            <button
+              type="button"
+              disabled={resendCooldown > 0 || isLoading}
+              onClick={handleResendCode}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#F5A623] hover:text-[#FFF3DC] disabled:text-zinc-500"
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>
+                {resendCooldown > 0
+                  ? `Resend in ${resendCooldown}s`
+                  : "Resend Code"}
+              </span>
+            </button>
+          </div>
+          <div className="group relative">
+            <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500 group-focus-within:text-[#F5A623]" />
+            <input
+              id="signup-otp-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={10}
+              value={otpCode}
+              onChange={(e) =>
+                setOtpCode(e.target.value.replace(/[^\d\s]/g, ""))
+              }
+              placeholder="e.g. 482910"
+              className="min-h-[44px] w-full rounded-xl border border-white/10 bg-[#0C0C10]/85 py-2.5 pl-10 pr-4 font-mono text-base tracking-[0.25em] text-[#FFF3DC] placeholder:tracking-normal placeholder:text-zinc-600 focus:border-[#F5A623]/60 focus:outline-none focus:ring-2 focus:ring-[#F5A623]/20 sm:text-sm"
+            />
+          </div>
+        </div>
+
+        <motion.button
+          type="submit"
+          disabled={isLoading}
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.985 }}
+          className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#F5A623] via-[#E59B2D] to-[#D49B4B] px-4 py-2.5 text-sm font-semibold text-[#0B0A08] shadow-[0_8px_24px_rgba(245,166,35,0.24)] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Verifying Code...</span>
+            </>
+          ) : (
+            <>
+              <span>Verify & Activate Account</span>
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </motion.button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setPendingVerification(false);
+          }}
+          className="flex min-h-[40px] w-full items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs font-medium text-zinc-300 hover:border-white/20 hover:text-[#FFF3DC]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          <span>Edit Signup Details</span>
+        </button>
+      </form>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-3.5">
@@ -498,16 +687,29 @@ export function SignupForm({
         <span>Continue with Google</span>
       </motion.button>
 
-      {/* Switch to Login */}
-      <div className="pt-0.5 text-center text-xs text-zinc-400">
-        Already have an account?{" "}
+      {/* Switch to Login or Enter Existing Code */}
+      <div className="flex flex-col items-center gap-1.5 pt-0.5 text-center text-xs text-zinc-400">
         <button
           type="button"
-          onClick={onSwitchToLogin}
-          className="font-medium text-[#F5A623] transition-colors hover:text-[#FFF3DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5A623]"
+          onClick={() => {
+            setError(null);
+            setConfirmationMessage(null);
+            setPendingVerification(true);
+          }}
+          className="font-medium text-zinc-300 underline-offset-4 hover:text-[#FFF3DC] hover:underline"
         >
-          Sign In
+          Already received a verification code? Enter it here
         </button>
+        <div>
+          Already have an account?{" "}
+          <button
+            type="button"
+            onClick={onSwitchToLogin}
+            className="font-medium text-[#F5A623] transition-colors hover:text-[#FFF3DC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F5A623]"
+          >
+            Sign In
+          </button>
+        </div>
       </div>
     </form>
   );

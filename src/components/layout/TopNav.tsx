@@ -18,6 +18,7 @@ import {
   UserCheck,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { useAppTheme } from "@/components/shared/ThemeProvider";
 import { Avatar, Badge } from "@/components/ui/primitives";
 import type { ShellNotificationItem, UserProfileRecord } from "@/types/dashboard";
 
@@ -54,7 +55,7 @@ export function TopNav({
   const [createOpen, setCreateOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [warmMode, setWarmMode] = useState(false);
+  const { resolvedTheme, toggleTheme } = useAppTheme();
 
   const [notifications, setNotifications] = useState(initialNotifications);
   const [unreadCount, setUnreadCount] = useState(initialUnread);
@@ -164,11 +165,6 @@ export function TopNav({
     } catch {
       // Ignore if notifications table is not migrated yet
     }
-  };
-
-  const toggleWorkspaceAtmosphere = () => {
-    setWarmMode((prev) => !prev);
-    document.documentElement.classList.toggle("devconnect-warm-ambient");
   };
 
   return (
@@ -345,18 +341,26 @@ export function TopNav({
           <MessageSquare className="h-4 w-4" />
         </Link>
 
-        {/* Theme / Ambient Glow Control */}
+        {/* Dark / Light Theme Toggle */}
         <button
           type="button"
-          onClick={toggleWorkspaceAtmosphere}
-          aria-label="Toggle warm ambient theme accent"
-          title={warmMode ? "Deep Obsidian Surface" : "Warm Amber Ambient"}
-          className="hidden h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-zinc-300 transition-colors hover:border-[#D49B4B]/40 hover:text-[#FFF3DC] sm:flex"
+          onClick={toggleTheme}
+          aria-label={
+            resolvedTheme === "dark"
+              ? "Switch to Light Mode"
+              : "Switch to Dark Mode"
+          }
+          title={
+            resolvedTheme === "dark"
+              ? "Switch to Light Mode"
+              : "Switch to Dark Mode"
+          }
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-zinc-300 transition-colors hover:border-[#D49B4B]/40 hover:text-[#FFF3DC]"
         >
-          {warmMode ? (
+          {resolvedTheme === "dark" ? (
             <Sun className="h-4 w-4 text-[#F5A623]" />
           ) : (
-            <Moon className="h-4 w-4" />
+            <Moon className="h-4 w-4 text-[#B56A00]" />
           )}
         </button>
 
