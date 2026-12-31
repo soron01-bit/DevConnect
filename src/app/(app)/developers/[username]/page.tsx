@@ -95,6 +95,27 @@ async function DeveloperProfileLoader({ username }: { username: string }) {
       .maybeSingle(),
   ]);
 
+  const rawProjects = projRes.data ?? [];
+  const projectIds = rawProjects.map((p) => String(p.id));
+  const ratingAgg = new Map<string, { sum: number; count: number }>();
+
+  if (projectIds.length > 0) {
+    const { data: ratingRows, error: ratingErr } = await supabase
+      .from("project_ratings")
+      .select("project_id, rating")
+      .in("project_id", projectIds);
+    if (!ratingErr && Array.isArray(ratingRows)) {
+      for (const r of ratingRows) {
+        const pid = String(r.project_id);
+        const curr = ratingAgg.get(pid) ?? { sum: 0, count: 0 };
+        ratingAgg.set(pid, {
+          sum: curr.sum + Number(r.rating),
+          count: curr.count + 1,
+        });
+      }
+    }
+  }
+
   const skills = (skillsRes.data ?? [])
     .map((r) => {
       const n = r.skills as { name?: string } | { name?: string }[] | null;
@@ -134,14 +155,19 @@ async function DeveloperProfileLoader({ username }: { username: string }) {
       degree: String(e.degree),
       period: String(e.period),
     })),
-    projects: (projRes.data ?? []).map((p) => ({
-      id: String(p.id),
-      title: String(p.title),
-      shortDescription: String(p.short_description),
-      status: String(p.status),
-      visibility: p.visibility === "private" ? "private" : "public",
-      technologies: (p.technologies ?? []) as string[],
-    })),
+    projects: rawProjects.map((p) => {
+      const agg = ratingAgg.get(String(p.id));
+      return {
+        id: String(p.id),
+        title: String(p.title),
+        shortDescription: String(p.short_description),
+        status: String(p.status),
+        visibility: p.visibility === "private" ? "private" : "public",
+        technologies: (p.technologies ?? []) as string[],
+        ratingAvg: agg && agg.count > 0 ? agg.sum / agg.count : 0,
+        ratingCount: agg?.count ?? 0,
+      };
+    }),
   };
 
   return (

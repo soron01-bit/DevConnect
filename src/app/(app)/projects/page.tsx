@@ -31,7 +31,7 @@ async function ProjectsLoader({
   }
 
   const supabase = await createClient();
-  const [projectsRes, membersRes, savedRes] = await Promise.all([
+  const [projectsRes, membersRes, savedRes, ratingsRes] = await Promise.all([
     supabase
       .from("projects")
       .select(
@@ -41,6 +41,7 @@ async function ProjectsLoader({
       .limit(50),
     supabase.from("project_members").select("project_id, user_id"),
     supabase.from("saved_projects").select("project_id, user_id"),
+    supabase.from("project_ratings").select("project_id, rating"),
   ]);
 
   const rawProjects = projectsRes.data ?? [];
@@ -80,9 +81,22 @@ async function ProjectsLoader({
     if (String(s.user_id) === profile.id) myBookmarks.add(pid);
   }
 
+  const ratingAgg = new Map<string, { sum: number; count: number }>();
+  if (!ratingsRes.error) {
+    for (const r of ratingsRes.data ?? []) {
+      const pid = String(r.project_id);
+      const curr = ratingAgg.get(pid) ?? { sum: 0, count: 0 };
+      ratingAgg.set(pid, {
+        sum: curr.sum + Number(r.rating),
+        count: curr.count + 1,
+      });
+    }
+  }
+
   const items: ProjectDirectoryItem[] = rawProjects.map((p) => {
     const owner = ownerMap.get(String(p.owner_id));
     const pid = String(p.id);
+    const agg = ratingAgg.get(pid);
     return {
       id: pid,
       ownerId: String(p.owner_id),
@@ -104,6 +118,8 @@ async function ProjectsLoader({
       bookmarkCount: bookmarkCount.get(pid) ?? 0,
       isBookmarked: myBookmarks.has(pid),
       isMember: myMemberships.has(pid),
+      ratingAvg: agg && agg.count > 0 ? agg.sum / agg.count : 0,
+      ratingCount: agg?.count ?? 0,
       updatedAt: String(p.updated_at || ""),
     };
   });

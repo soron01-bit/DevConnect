@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Avatar, Badge, Card } from "@/components/ui/primitives";
 import { SchemaNoticeBanner } from "@/components/shared/SchemaNoticeBanner";
 import { ProjectVisibilityBadge } from "@/components/projects/ProjectVisibilityControl";
+import { StarRatingSummaryPill } from "@/components/projects/ProjectRatingsPanel";
 
 export interface ProjectDirectoryItem {
   id: string;
@@ -39,6 +40,8 @@ export interface ProjectDirectoryItem {
   bookmarkCount: number;
   isBookmarked: boolean;
   isMember: boolean;
+  ratingAvg: number;
+  ratingCount: number;
   updatedAt: string;
 }
 
@@ -62,7 +65,7 @@ export function ProjectsDirectoryClient({
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [difficultyFilter, setDifficultyFilter] = useState("all");
   const [onlyOpen, setOnlyOpen] = useState(false);
-  const [sortBy, setSortBy] = useState<"recent" | "popular">("recent");
+  const [sortBy, setSortBy] = useState<"recent" | "popular" | "rating">("recent");
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const availableTechs = useMemo(() => {
@@ -110,6 +113,10 @@ export function ProjectsDirectoryClient({
       .sort((a, b) => {
         if (sortBy === "popular") {
           return b.bookmarkCount + b.memberCount - (a.bookmarkCount + a.memberCount);
+        }
+        if (sortBy === "rating") {
+          if (b.ratingAvg !== a.ratingAvg) return b.ratingAvg - a.ratingAvg;
+          return b.ratingCount - a.ratingCount;
         }
         return (
           new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
@@ -309,13 +316,14 @@ export function ProjectsDirectoryClient({
             <select
               value={sortBy}
               onChange={(e) =>
-                setSortBy(e.target.value as "recent" | "popular")
+                setSortBy(e.target.value as "recent" | "popular" | "rating")
               }
               aria-label="Sort projects"
               className="h-10 rounded-xl border border-white/10 bg-[#0B0B10] px-2.5 text-xs text-zinc-200"
             >
               <option value="recent">Recent</option>
               <option value="popular">Popular</option>
+              <option value="rating">Highest Rated</option>
             </select>
           </div>
         </div>
@@ -420,12 +428,17 @@ export function ProjectsDirectoryClient({
               </div>
 
               <div className="flex items-center justify-between border-t border-white/8 px-5 py-3 text-xs text-zinc-400">
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <StarRatingSummaryPill
+                    average={proj.ratingAvg}
+                    count={proj.ratingCount}
+                    compact
+                  />
                   <span className="inline-flex items-center gap-1">
                     <Users className="h-3.5 w-3.5 text-[#D49B4B]" />
                     {proj.memberCount}/{proj.teamSizeLimit}
                   </span>
-                  <span>{proj.openPositions} open roles</span>
+                  <span>{proj.openPositions} open</span>
                 </div>
 
                 <div className="flex items-center gap-2.5">

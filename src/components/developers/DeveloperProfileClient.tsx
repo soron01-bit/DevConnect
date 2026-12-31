@@ -29,6 +29,7 @@ import { Avatar, Badge, Card } from "@/components/ui/primitives";
 import { AuthNotification } from "@/components/authentication/AuthNotification";
 import { ProfilePhotoControl } from "@/components/shared/ProfilePhotoControl";
 import { ProjectVisibilityBadge } from "@/components/projects/ProjectVisibilityControl";
+import { StarRatingSummaryPill } from "@/components/projects/ProjectRatingsPanel";
 import type { AvailabilityStatus, ExperienceLevel } from "@/types/dashboard";
 
 export interface DeveloperProfileViewData {
@@ -70,6 +71,8 @@ export interface DeveloperProfileViewData {
     status: string;
     visibility: "public" | "private";
     technologies: string[];
+    ratingAvg: number;
+    ratingCount: number;
   }[];
 }
 
@@ -609,7 +612,12 @@ export function DeveloperProfileClient({
                       <p className="font-display text-sm font-semibold text-[#FFF3DC]">
                         {proj.title}
                       </p>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StarRatingSummaryPill
+                          average={proj.ratingAvg}
+                          count={proj.ratingCount}
+                          compact
+                        />
                         {profile.isOwner && (
                           <ProjectVisibilityBadge visibility={proj.visibility} />
                         )}

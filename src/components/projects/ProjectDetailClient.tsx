@@ -34,6 +34,11 @@ import {
   ProjectSettingsForm,
   type EditableProjectSettings,
 } from "@/components/projects/ProjectSettingsForm";
+import {
+  ProjectRatingsPanel,
+  StarRatingSummaryPill,
+  type ProjectRatingItem,
+} from "@/components/projects/ProjectRatingsPanel";
 
 export interface ProjectDetailData {
   id: string;
@@ -75,6 +80,7 @@ export interface ProjectDetailData {
     applicantUsername: string | null;
     applicantAvatarUrl: string | null;
   }[];
+  ratings: ProjectRatingItem[];
   myRequestStatus: "pending" | "accepted" | "rejected" | null;
   isMember: boolean;
   isOwner: boolean;
@@ -91,6 +97,9 @@ export function ProjectDetailClient({
 }) {
   const router = useRouter();
   const [project, setProject] = useState(initialProject);
+  const [ratings, setRatings] = useState<ProjectRatingItem[]>(
+    initialProject.ratings
+  );
   const [roleApplied, setRoleApplied] = useState("Full-Stack Contributor");
   const [joinMessage, setJoinMessage] = useState("");
   const [submittingJoin, setSubmittingJoin] = useState(false);
@@ -347,6 +356,14 @@ export function ProjectDetailClient({
             >
               {project.openPositions} open position(s)
             </Badge>
+            <StarRatingSummaryPill
+              average={
+                ratings.length > 0
+                  ? ratings.reduce((s, r) => s + r.rating, 0) / ratings.length
+                  : 0
+              }
+              count={ratings.length}
+            />
           </div>
 
           <h1 className="font-display text-2xl font-semibold text-[#FFF3DC] sm:text-3xl">
@@ -435,6 +452,17 @@ export function ProjectDetailClient({
               </div>
             )}
           </Card>
+
+          <ProjectRatingsPanel
+            projectId={project.id}
+            projectTitle={project.title}
+            ownerId={project.ownerId}
+            currentUserId={currentUserId}
+            currentUserName={currentUserName}
+            isOwner={project.isOwner}
+            ratings={ratings}
+            onRatingsChange={setRatings}
+          />
 
           {/* Owner Join Request Review Panel */}
           {project.isOwner && (

@@ -40,7 +40,7 @@ async function ProjectDetailLoader({ projectId }: { projectId: string }) {
 
   const isOwner = String(p.owner_id) === profile.id;
 
-  const [membersRes, myReqRes, allReqsRes] = await Promise.all([
+  const [membersRes, myReqRes, allReqsRes, ratingsRes] = await Promise.all([
     supabase
       .from("project_members")
       .select("user_id, role, profiles(id, full_name, username, avatar_url)")
@@ -60,6 +60,13 @@ async function ProjectDetailLoader({ projectId }: { projectId: string }) {
           .eq("project_id", projectId)
           .order("created_at", { ascending: false })
       : Promise.resolve({ data: [] }),
+    supabase
+      .from("project_ratings")
+      .select(
+        "id, rater_id, rating, review, updated_at, profiles:rater_id(full_name, username, avatar_url)"
+      )
+      .eq("project_id", projectId)
+      .order("updated_at", { ascending: false }),
   ]);
 
   const members = (membersRes.data ?? []).map((m) => {
@@ -91,6 +98,20 @@ async function ProjectDetailLoader({ projectId }: { projectId: string }) {
     };
   });
 
+  const ratings = (ratingsRes.error ? [] : ratingsRes.data ?? []).map((r) => {
+    const prof = Array.isArray(r.profiles) ? r.profiles[0] : r.profiles;
+    return {
+      id: String(r.id),
+      raterId: String(r.rater_id),
+      rating: Number(r.rating),
+      review: r.review ? String(r.review) : null,
+      raterName: String(prof?.full_name || prof?.username || "Developer"),
+      raterUsername: prof?.username ? String(prof.username) : null,
+      raterAvatarUrl: prof?.avatar_url ? String(prof.avatar_url) : null,
+      updatedAt: String(r.updated_at || ""),
+    };
+  });
+
   const detail: ProjectDetailData = {
     id: String(p.id),
     ownerId: String(p.owner_id),
@@ -118,6 +139,7 @@ async function ProjectDetailLoader({ projectId }: { projectId: string }) {
     },
     members,
     joinRequests,
+    ratings,
     myRequestStatus:
       (myReqRes.data?.status as "pending" | "accepted" | "rejected") ?? null,
     isMember,
